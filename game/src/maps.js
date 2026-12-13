@@ -1,0 +1,186 @@
+// The six-map campaign across the drowning archipelago. Each map is a 12x10
+// grid of terrain characters (see data.js TERRAIN), with Warden spawn points,
+// Hollow Tide placements, an objective, and a tide schedule: the tide rises
+// every `tideEvery` rounds up to `tideMax`, flooding everything below it.
+// Objectives: rout | defend (shrine survives N rounds) | seize (light both
+// beacons) | escort (keeper reaches the shrine) | boss.
+
+export const MAP_W = 12;
+export const MAP_H = 10;
+
+export const CAMPAIGN = [
+  {
+    id: 'gullspit',
+    name: '1 · Gullspit Sandbar',
+    title: 'First Light',
+    objective: 'rout',
+    objectiveText: 'Rout the Hollow Tide',
+    tideEvery: 3, tideMax: 1,
+    briefing: 'The tide spat horrors onto Gullspit at dawn. Four Wardens, one sandbar, no retreat — the boat is already gone. Learn the ground: coral cover breaks aim, perch rocks extend a harpoon, and the shallows will flood when the tide turns.',
+    rows: [
+      '~~~..cc..~~~',
+      '~~....^^..~~',
+      '~..,....k..~',
+      '..c..##....,',
+      '....c##..c..',
+      '.,....kk....',
+      '....^^......',
+      '..k......c..',
+      '~~....,,..~~',
+      '~~~..cc..~~~',
+    ],
+    spawns: [[1, 4], [1, 5], [2, 3], [0, 6], [2, 6], [1, 3]],
+    enemies: [
+      ['skitter', 9, 3], ['skitter', 10, 6], ['huskcrab', 8, 5],
+      ['spitter', 10, 2], ['skitter', 8, 7],
+    ],
+    recruitAfter: 'runner',
+  },
+  {
+    id: 'causeway',
+    name: '2 · The Brass Causeway',
+    title: 'Hold the Lantern',
+    objective: 'defend',
+    objectiveText: 'Keep the shrine standing for 6 rounds',
+    defendRounds: 6, shrineHp: 75,
+    tideEvery: 2, tideMax: 1,
+    briefing: 'The shrine lantern is the only thing keeping this causeway above water. The Hollow Tide knows it. Hold the stone, mind the flanks through the shallows — and meet Pip, who has been running messages across the reef all winter.',
+    rows: [
+      '~~~,,....~~~',
+      '~~,..cc....~',
+      '~...====..k~',
+      ',..c====....',
+      '...==S===c..',
+      '..k====....,',
+      '....====..c.',
+      '~..c....^^.~',
+      '~~,,....,,~~',
+      '~~~..kk..~~~',
+    ],
+    spawns: [[3, 4], [4, 6], [3, 6], [4, 4], [4, 3], [6, 6]],
+    shrineAt: [5, 4],
+    enemies: [
+      ['huskcrab', 10, 4], ['skitter', 10, 2], ['skitter', 10, 7],
+      ['spitter', 11, 5], ['huskcrab', 9, 6],
+    ],
+    reinforcements: [
+      { round: 3, list: [['skitter', 10, 1], ['skitter', 10, 8], ['acolyte', 10, 5]] },
+      { round: 5, list: [['spitter', 11, 3]] },
+    ],
+  },
+  {
+    id: 'beaconreef',
+    name: '3 · Beacon Reef',
+    title: 'Two Lights',
+    objective: 'seize',
+    objectiveText: 'Light both tide beacons',
+    tideEvery: 2, tideMax: 2,
+    briefing: 'Two beacons, two ends of the reef, and a tide that will take the middle ground by round five. Split the squad or race the water — either way, do not end a turn standing in the shallows when the bell of the deep starts tolling.',
+    rows: [
+      '~~..^..B..~~',
+      '~....cc....~',
+      '..k..##..k..',
+      '.,...##...,.',
+      '....c....c..',
+      '..^^.,,,,^^.',
+      '....c....c..',
+      '.,...##...,.',
+      '..k..##..k..',
+      '~~..B..^..~~',
+    ],
+    spawns: [[1, 4], [1, 5], [2, 4], [2, 5], [0, 4], [0, 5]],
+    enemies: [
+      ['spitter', 6, 1], ['huskcrab', 7, 4], ['skitter', 9, 3],
+      ['skitter', 9, 6], ['acolyte', 10, 5], ['huskcrab', 8, 8],
+    ],
+    recruitAfter: 'bombardier',
+  },
+  {
+    id: 'crossing',
+    name: '4 · Keeper\u2019s Crossing',
+    title: 'The Last Keeper',
+    objective: 'escort',
+    objectiveText: 'Escort Old Tam to the shrine',
+    tideEvery: 2, tideMax: 2,
+    briefing: 'Old Tam kept the drowned light for fifty years and refuses to leave it dark. Walk him across the crossing to the shrine. He is slow, stubborn, and exactly as fragile as he looks. Hask and his mortar have joined you — arcs over walls, that one.',
+    rows: [
+      '~~~~....~~~~',
+      '~~..cc..kk~~',
+      '~....##....~',
+      '..,c.##..c..',
+      '.....,,.....',
+      '.^^..,,..^^.',
+      '.....,,.....',
+      '..k..##..k..',
+      '~....##..S.~',
+      '~~~~....~~~~',
+    ],
+    spawns: [[1, 4], [2, 5], [2, 3], [2, 6], [0, 4], [0, 6]],
+    keeperAt: [1, 5],
+    shrineAt: [9, 8],
+    enemies: [
+      ['skitter', 7, 2], ['skitter', 8, 7], ['spitter', 9, 4],
+      ['huskcrab', 8, 5], ['acolyte', 10, 2], ['skitter', 4, 8],
+    ],
+    reinforcements: [
+      { round: 4, list: [['skitter', 11, 5], ['spitter', 11, 3]] },
+    ],
+  },
+  {
+    id: 'choir',
+    name: '5 · The Sunken Choir',
+    title: 'Black Prayers',
+    objective: 'rout',
+    objectiveText: 'Silence the choir — rout them all',
+    tideEvery: 2, tideMax: 2,
+    briefing: 'Acolytes sing the tide higher here, and something vast is listening below. Kill the singers first or they will mend every wound you make. The golem in the middle is a breakwater with opinions — do not cluster beside it.',
+    rows: [
+      '~..k.^^.k..~',
+      '..c......c..',
+      '....####....',
+      '.,..#..#..,.' ,
+      '..k......k..',
+      '..k..cc..k..',
+      '.,..#..#..,.',
+      '....####....',
+      '..c..^^..c..',
+      '~....,,....~',
+    ],
+    spawns: [[1, 4], [1, 5], [2, 4], [2, 5], [0, 4], [0, 5]],
+    enemies: [
+      ['acolyte', 10, 2], ['acolyte', 10, 7], ['reefgolem', 8, 4],
+      ['huskcrab', 9, 5], ['spitter', 11, 4], ['skitter', 8, 2], ['skitter', 8, 7],
+    ],
+  },
+  {
+    id: 'bell',
+    name: '6 · The Drowned Bell',
+    title: 'Mother of Tides',
+    objective: 'boss',
+    objectiveText: 'Silence the Mother of Tides',
+    tideEvery: 2, tideMax: 2,
+    briefing: 'She was the fleet\u2019s bell once. Now she tolls and the sea stands up in rows. When she telegraphs a wave, get out of those rows. When she calls, Skitters surface. Bring her down and the archipelago sleeps dry for a generation.',
+    rows: [
+      '~~~..^^..~~~',
+      '~~..c....c~~',
+      '~....kk....~',
+      '..c..==..c..',
+      '....====....',
+      '.^^.====.^^.',
+      '....====....',
+      '..k..==..k..',
+      '~~..c..c..~~',
+      '~~~..,,..~~~',
+    ],
+    spawns: [[1, 4], [1, 5], [2, 3], [2, 6], [0, 4], [0, 5]],
+    enemies: [
+      ['mother', 9, 4], ['acolyte', 10, 2], ['huskcrab', 8, 7],
+      ['skitter', 7, 3],
+    ],
+  },
+];
+
+export function terrainAt(map, x, y) {
+  if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return null;
+  return map.rows[y][x];
+}
