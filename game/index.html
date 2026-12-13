@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDEBOUND — Tactics of the Drowning Isles</title>
+<meta name="description" content="A turn-based tactics campaign: six Lantern Wardens hold a drowning archipelago against the Hollow Tide, and the sea itself rises every second round.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+  <!-- ============================== TITLE ============================== -->
+  <section id="screen-title" class="screen">
+    <canvas id="title-canvas" width="1280" height="800"></canvas>
+    <div class="title-block">
+      <div class="title-kicker">TACTICS OF THE DROWNING ISLES</div>
+      <h1 class="game-title">TIDEBOUND</h1>
+      <p class="title-sub">Six Lantern Wardens. Six islands. One rising sea.<br>
+      Every second round the tide takes the low ground — plan where you stand, or drown standing there.</p>
+      <div class="title-menu">
+        <button id="btn-new" class="btn btn-big btn-primary">⚓ New Campaign</button>
+        <button id="btn-continue" class="btn btn-big">🏮 Continue</button>
+        <button id="btn-how" class="btn btn-big">📜 How to Play</button>
+      </div>
+      <div class="title-seed">
+        <label for="seed-input">Campaign seed</label>
+        <input id="seed-input" type="text" maxlength="24" spellcheck="false">
+        <button id="btn-seed" class="btn btn-small" title="Random seed">🎲</button>
+      </div>
+      <div class="title-features">
+        <span>⬢ 6 Warden classes</span><span>≈ rising-tide terrain</span><span>♩ boss with telegraphed waves</span>
+        <span>⚔ damage forecasts</span><span>◉ enemy intents</span><span>🗺 6-map campaign</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ CAMPAIGN ============================= -->
+  <section id="screen-campaign" class="screen hidden">
+    <canvas id="campaign-canvas" width="1280" height="800"></canvas>
+    <div class="campaign-head">
+      <h2>🏮 The Lantern Voyage</h2>
+      <div id="campaign-meta" class="campaign-meta"></div>
+      <button id="btn-campaign-title" class="btn btn-small">Title</button>
+    </div>
+    <div id="campaign-nodes"></div>
+    <div class="campaign-foot">
+      <div id="campaign-squad" class="campaign-squad"></div>
+      <div id="campaign-boons" class="campaign-boons"></div>
+    </div>
+  </section>
+
+  <!-- ============================= BATTLE ============================== -->
+  <section id="screen-battle" class="screen hidden">
+    <header id="topbar">
+      <div class="top-left">
+        <div id="map-name">Gullspit Sandbar</div>
+        <div id="objective-line">Rout the Hollow Tide</div>
+      </div>
+      <div id="turn-order" title="Turn order (speed)"></div>
+      <div class="top-right">
+        <div id="round-box" class="stat-box"></div>
+        <div id="tide-box" class="stat-box"></div>
+        <button id="btn-danger" class="btn btn-icon" title="Toggle enemy danger zone (T)">⚠</button>
+        <button id="btn-sound" class="btn btn-icon" title="Sound on/off">🔊</button>
+        <button id="btn-help" class="btn btn-icon" title="Help (H)">?</button>
+        <button id="btn-pause" class="btn btn-icon" title="Pause (Esc)">⏸</button>
+      </div>
+    </header>
+    <div id="battle-main">
+      <aside id="squad-panel">
+        <h3>🏮 Lantern Wardens</h3>
+        <div id="squad-cards"></div>
+        <h3 class="enemy-head">🌊 Hollow Tide</h3>
+        <div id="enemy-cards"></div>
+      </aside>
+      <div id="board-wrap">
+        <canvas id="board" width="768" height="640"></canvas>
+        <div id="banner" class="hidden"></div>
+      </div>
+      <aside id="inspect-panel">
+        <div id="inspect"></div>
+        <div id="forecast" class="hidden"></div>
+        <h3>📜 Battle Log</h3>
+        <div id="log"></div>
+      </aside>
+    </div>
+    <footer id="actionbar">
+      <div id="active-info"></div>
+      <div id="actions"></div>
+      <div id="hint"></div>
+    </footer>
+  </section>
+
+  <!-- ============================= OVERLAYS ============================ -->
+  <div id="overlay" class="hidden">
+    <div id="overlay-card"></div>
+  </div>
+  <div id="toast" class="hidden"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
