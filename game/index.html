@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TIDEBOUND — Tactics of the Drowning Isles</title>
-<meta name="description" content="A turn-based tactics campaign: six Lantern Wardens hold a drowning archipelago against the Hollow Tide, and the sea itself rises every second round.">
+<meta name="description" content="Turn-based tactics: 72 seeded battlefields + 6 story maps, 10 Warden classes, 11 horrors + 3 elites + boss, 24 equipment, 18 boons, 14 terrains, daily seed and endless waves — and the sea rises every second round.">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -15,12 +15,18 @@
     <div class="title-block">
       <div class="title-kicker">TACTICS OF THE DROWNING ISLES</div>
       <h1 class="game-title">TIDEBOUND</h1>
-      <p class="title-sub">Six Lantern Wardens. Six islands. One rising sea.<br>
+      <p class="title-sub">72 seeded battlefields. 10 Warden classes. One rising sea.<br>
       Every second round the tide takes the low ground — plan where you stand, or drown standing there.</p>
       <div class="title-menu">
         <button id="btn-new" class="btn btn-big btn-primary">⚓ New Campaign</button>
         <button id="btn-continue" class="btn btn-big">🏮 Continue</button>
         <button id="btn-how" class="btn btn-big">📜 How to Play</button>
+      </div>
+      <div class="title-modes">
+        <button id="btn-grand" class="btn">🗺 Grand Campaign · 72 nodes</button>
+        <button id="btn-daily" class="btn">☀ Daily Tide</button>
+        <button id="btn-endless" class="btn">♾ Endless Tide</button>
+        <button id="btn-skirmish" class="btn">⚔ Skirmish (seed)</button>
       </div>
       <div class="title-seed">
         <label for="seed-input">Campaign seed</label>
@@ -28,8 +34,10 @@
         <button id="btn-seed" class="btn btn-small" title="Random seed">🎲</button>
       </div>
       <div class="title-features">
-        <span>⬢ 6 Warden classes</span><span>≈ rising-tide terrain</span><span>♩ boss with telegraphed waves</span>
-        <span>⚔ damage forecasts</span><span>◉ enemy intents</span><span>🗺 6-map campaign</span>
+        <span>🗺 72 battlefields + 6 story maps</span><span>⬢ 10 Warden classes</span>
+        <span>🌊 11 horrors + 3 elites + boss</span><span>🎒 24 equipment · 18 boons</span>
+        <span>≈ 14 terrains, rising tide</span><span>☀ daily seed · ♾ endless waves</span>
+        <span id="verify-chip">✓ verifying every map…</span>
       </div>
     </div>
   </section>
@@ -42,7 +50,15 @@
       <div id="campaign-meta" class="campaign-meta"></div>
       <button id="btn-campaign-title" class="btn btn-small">Title</button>
     </div>
+    <div id="mode-tabs">
+      <button class="btn btn-small mode-tab" data-mode="story">🏮 Story · 6 maps</button>
+      <button class="btn btn-small mode-tab" data-mode="grand">🗺 Grand · 72 nodes</button>
+      <button class="btn btn-small mode-tab" data-mode="daily">☀ Daily Tide</button>
+      <button class="btn btn-small mode-tab" data-mode="endless">♾ Endless</button>
+      <button class="btn btn-small mode-tab" data-mode="skirmish">⚔ Skirmish</button>
+    </div>
     <div id="campaign-nodes"></div>
+    <div id="grand-panel" class="hidden"></div>
     <div class="campaign-foot">
       <div id="campaign-squad" class="campaign-squad"></div>
       <div id="campaign-boons" class="campaign-boons"></div>
