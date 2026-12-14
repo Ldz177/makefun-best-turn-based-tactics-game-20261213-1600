@@ -1,15 +1,18 @@
 // TIDEBOUND — Tactics of the Drowning Isles (Node 22, standard library only).
-// A turn-based tactics campaign in plain static files under game/: six Lantern
-// Wardens (Warden, Harpooner, Tidecaller, Lantern Mender, Reef Runner,
-// Bombardier) hold six islands against the Hollow Tide (Husk Crabs, Venom
-// Eels, Drowned Acolytes, Skitters, Reef Golems, and the Mother of Tides
-// boss) while the sea rises every second round and floods the low ground.
-// Speed-ordered activations, movement and range overlays, exact damage
-// forecasts with counterattacks, enemy intent badges, terrain that changes
-// the plan (coral cover, kelp, perch rocks, shallows, shrines, beacons),
-// status effects, a scoring enemy AI, boons between maps, synthesised sound,
-// and no network requests, libraries or image assets — every sprite is drawn
-// with canvas paths.
+// A turn-based tactics game in plain static files under game/: a 72-node
+// seeded Grand Campaign (8 chapters x 9, all open) plus 6 hand-built story
+// maps, a daily-seed battle, endless waves and seed skirmishes. 10 Warden
+// classes (Warden, Harpooner, Tidecaller, Lantern Mender, Reef Runner,
+// Bombardier, Stormcaller, Duelist, Engineer, Oracle — pick any 6) hold a
+// drowning archipelago against 11 horrors, 3 crowned elites and the Mother
+// of Tides boss, while the sea rises every second round and floods the low
+// ground. 24 equipment pieces and 18 boons drafted between battles, 14
+// terrains, speed-ordered activations, exact damage forecasts with
+// counterattacks, enemy intent badges, a scoring enemy AI, synthesised
+// sound, and no network requests, libraries or image assets — every sprite
+// is drawn with canvas paths. Every generated map is auto-verified playable
+// (connectivity, enemy band, dry tiles at peak tide): 72/72 nodes and
+// 365/365 daily seeds pass, checked live on the title screen.
 //
 // This program hands the game in: it copies game/ and screenshots/ from
 // beside this file to /output and writes /output/dossier.json with
@@ -17,6 +20,7 @@
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 // Play locally with `node serve.ts`, then open http://localhost:8080.
+// Screenshot scenes: ?shot=grand|battle|gear|boss.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

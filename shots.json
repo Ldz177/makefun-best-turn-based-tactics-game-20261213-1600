@@ -1,6 +1,1 @@
-[
-  { "name": "1-battle.jpg", "query": "?shot=battle&seed=tidebound" },
-  { "name": "2-campaign.jpg", "query": "?shot=campaign&seed=tidebound" },
-  { "name": "3-tide.jpg", "query": "?shot=tide&seed=tidebound" },
-  { "name": "4-boss.jpg", "query": "?shot=boss&seed=tidebound" }
-]
+[{"name":"1-grand.jpg","query":"?shot=grand&seed=tidebound"},{"name":"2-battle.jpg","query":"?shot=battle&seed=tidebound"},{"name":"3-gear.jpg","query":"?shot=gear&seed=tidebound"},{"name":"4-boss.jpg","query":"?shot=boss&seed=tidebound"}]
