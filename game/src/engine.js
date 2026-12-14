@@ -5,7 +5,7 @@
 // ({type:'damage'|'heal'|'miss'|'death'|'log'|...}) that the presentation
 // layer turns into floating numbers, particles, sound and log lines.
 
-import { TERRAIN, SKILLS, CLASSES, ENEMIES, STATUS_INFO } from './data.js';
+import { TERRAIN, SKILLS, CLASSES, ENEMIES, STATUS_INFO, EQUIPMENT } from './data.js';
 import { CAMPAIGN, MAP_W, MAP_H } from './maps.js';
 
 let nextId = 1;
@@ -26,11 +26,11 @@ export function makeUnit(clsId, side, x, y, opts = {}) {
     spd: base.spd + (bonus.spd ?? 0),
     move: base.move + (bonus.move ?? 0),
     range: [...base.range], acc: base.acc + (bonus.acc ?? 0),
-    eva: base.eva, crit: base.crit + (bonus.crit ?? 0),
-    skills: [...base.skills], cds: {},
-    status: { poison: 0, burn: 0, stun: 0, root: 0, soaked: 0, marked: 0, shield: 0, taunt: 0 },
+    eva: base.eva + (bonus.eva ?? 0), crit: base.crit + (bonus.crit ?? 0),
+    skills: [...base.skills], cds: {}, gear: opts.gear ?? null,
+    status: { poison: 0, burn: 0, stun: 0, root: 0, soaked: 0, marked: 0, shield: 0, taunt: 0, bless: 0, riposte: 0 },
     alive: true, moved: false, acted: false, facing: side === 'player' ? 1 : -1,
-    boss: !!base.boss, xpValue: base.xp ?? 0, intent: null, phase: 1,
+    boss: !!base.boss, elite: !!base.elite, xpValue: base.xp ?? 0, intent: null, phase: 1,
     renderX: x, renderY: y, flash: 0, deathT: 0,
   };
 }
@@ -43,8 +43,10 @@ export class Battle {
    * @param rng seeded Rng
    */
   constructor(mapIdx, squad, boons, rng) {
-    this.map = CAMPAIGN[mapIdx];
-    this.mapIdx = mapIdx;
+    // mapIdx is a story-campaign index, or a generated map object (gen.js)
+    this.map = typeof mapIdx === 'object' ? mapIdx : CAMPAIGN[mapIdx];
+    this.mapIdx = typeof mapIdx === 'object' ? (mapIdx.diff ?? 0) : mapIdx;
+    this.wave = this.map.endless ? 1 : 0;
     this.boons = boons;
     this.rng = rng;
     this.units = [];
@@ -68,15 +70,21 @@ export class Battle {
     const bonus = {
       def: boons.has('plating') ? 2 : 0,
       move: boons.has('sails') ? 1 : 0,
-      acc: boons.has('eyes') ? 8 : 0,
-      crit: boons.has('eyes') ? 8 : 0,
+      acc: (boons.has('eyes') ? 8 : 0) + (boons.has('keen') ? 6 : 0),
+      crit: (boons.has('eyes') ? 8 : 0) + (boons.has('keen') ? 6 : 0),
+      hp: boons.has('vitality') ? 8 : 0,
+      spd: boons.has('swift') ? 2 : 0,
+      atk: boons.has('power') ? 2 : 0,
     };
     squad.forEach((t, i) => {
       const [x, y] = this.map.spawns[i % this.map.spawns.length];
+      const gear = EQUIPMENT.find((g) => g.id === t.gear) ?? null;
+      const merged = { ...bonus, ...(t.bonus ?? {}) };
+      if (gear) for (const [k, v] of Object.entries(gear.bonus)) merged[k] = (merged[k] ?? 0) + v;
       const u = makeUnit(t.cls, 'player', x, y, {
-        name: t.name, level: t.level, xp: t.xp,
-        bonus: { ...bonus, ...(t.bonus ?? {}) },
+        name: t.name, level: t.level, xp: t.xp, bonus: merged, gear,
       });
+      if (boons.has('aegis')) u.status.shield = 9;
       this.units.push(u);
     });
     if (this.map.keeperAt) {
@@ -88,11 +96,43 @@ export class Battle {
 
   spawnEnemy(cls, x, y) {
     const u = makeUnit(cls, 'enemy', x, y);
-    // Later maps hit harder: +1 atk / +4 hp per map past the second.
-    const scale = Math.max(0, this.mapIdx - 1);
-    u.maxhp += scale * 2; u.hp = u.maxhp;
+    // Later maps hit harder. Generated maps carry their own scale
+    // (chapter/node difficulty); story maps scale with campaign index.
+    if (this.map.scale !== undefined) {
+      u.maxhp += this.map.scale * 3; u.hp = u.maxhp;
+      u.atk += Math.floor(this.map.scale / 2);
+    } else {
+      const scale = Math.max(0, this.mapIdx - 1);
+      u.maxhp += scale * 2; u.hp = u.maxhp;
+    }
+    if (u.elite) u.status.shield = 12;
     this.units.push(u);
     return u;
+  }
+
+  /** Endless Tide: a fresh, stronger wave surfaces at the east edge. */
+  spawnWave(events) {
+    this.wave++;
+    const pool = ['skitter', 'huskcrab', 'spitter', 'hound', 'acolyte', 'leech', 'jelly', 'knight', 'witch', 'kegcrab', 'reefgolem'];
+    const count = Math.min(9, 3 + this.wave);
+    for (let i = 0; i < count; i++) {
+      const cls = pool[this.rng.int(0, Math.min(pool.length - 1, 2 + this.wave))];
+      const spots = this.freeTilesNear({ x: 10, y: this.rng.int(1, 8) }, 1);
+      if (!spots.length) continue;
+      const u = this.spawnEnemy(cls, spots[0].x, spots[0].y);
+      u.maxhp += this.wave * 2; u.hp = u.maxhp;
+      u.atk += Math.floor(this.wave / 3);
+      events.push({ type: 'summon', unit: u, x: u.x, y: u.y });
+    }
+    if (this.wave % 4 === 0) {
+      const spots = this.freeTilesNear({ x: 9, y: 4 }, 1);
+      if (spots.length) {
+        const elite = this.spawnEnemy(['elite_crab', 'elite_witch', 'elite_knight'][this.wave / 4 % 3], spots[0].x, spots[0].y);
+        events.push({ type: 'summon', unit: elite, x: elite.x, y: elite.y });
+      }
+    }
+    events.push({ type: 'log', text: `♾ Wave ${this.wave} surfaces — the tide does not stop!` });
+    events.push({ type: 'wave', wave: this.wave });
   }
 
   // ------------------------------------------------------------- board info
@@ -140,7 +180,7 @@ export class Battle {
     if (!t || !t.pass) return Infinity;
     let cost = t.move;
     if (this.flooded(x, y) && !(unit.side === 'player' && this.boons.has('boots'))) cost += 1;
-    if (unit.cls === 'skitter' || unit.cls === 'spitter') cost = Math.min(cost, 2); // swimmers
+    if (['skitter', 'spitter', 'jelly', 'leech', 'hound'].includes(unit.cls)) cost = Math.min(cost, 2); // swimmers
     return cost;
   }
 
@@ -210,7 +250,8 @@ export class Battle {
   damageOf(att, def, skillId = null, powerScale = 1) {
     const skill = skillId ? SKILLS[skillId] : null;
     let raw = att.atk * (skill ? skill.power : 1) * powerScale;
-    if (att.side === 'player' && this.boons.has('powder') && (att.cls === 'bombardier' || att.cls === 'tidecaller')) raw += 3;
+    if (att.status.bless > 0) raw += 3;
+    if (att.side === 'player' && this.boons.has('powder') && (att.cls === 'bombardier' || att.cls === 'tidecaller' || att.cls === 'stormcaller')) raw += 3;
     if (att.side === 'enemy' && def.status.marked > 0) raw += 4;
     if (skill?.fx.includes('snapsoaked') && def.status.soaked > 0) raw += 6;
     if (att.cls === 'skitter') {
@@ -224,7 +265,8 @@ export class Battle {
   hitChance(att, def, skillId = null) {
     const skill = skillId ? SKILLS[skillId] : null;
     const d = this.dist(att, def);
-    let hit = att.acc - def.eva;
+    let hit = att.acc - def.eva - (this.terrainAt(def.x, def.y)?.eva ?? 0);
+    if (att.status.bless > 0) hit += 10;
     if (this.terrainAt(att.x, att.y)?.id === 'perch') hit += 10;
     if (d > 1 && !skill?.fx.includes('pierce')) hit -= this.terrainAt(def.x, def.y)?.cover ?? 0;
     if (def.status.root > 0 || def.status.stun > 0) hit += 15;
@@ -250,7 +292,7 @@ export class Battle {
     if (!skill && def.alive && def.status.stun === 0) {
       const d = this.dist(att, def);
       if (d >= def.range[0] && d <= def.range[1] && (d <= 1 || this.hasLos(def.x, def.y, att.x, att.y))) {
-        const scale = def.side === 'player' && this.boons.has('barbs') ? 1 : 0.5;
+        const scale = def.status.riposte > 0 ? 1.5 : def.side === 'player' && this.boons.has('barbs') ? 1 : 0.5;
         f.counter = {
           hit: this.hitChance(def, att),
           dmg: this.damageOf(def, att, null, scale),
@@ -280,6 +322,7 @@ export class Battle {
       if (opts.killer && opts.killer.side === 'player') {
         this.stats.kills++;
         this.gainXp(opts.killer, unit.xpValue, events);
+        if (this.boons.has('lifesteal') && opts.killer.alive) this.healUnit(opts.killer, 4, events, opts.killer);
       }
     }
     return remaining;
@@ -295,6 +338,7 @@ export class Battle {
 
   gainXp(unit, amount, events) {
     if (unit.side !== 'player' || amount <= 0) return;
+    if (this.boons.has('scholar')) amount = Math.round(amount * 1.5);
     unit.xp += amount;
     events.push({ type: 'xp', unit, amount, x: unit.x, y: unit.y });
     while (unit.xp >= unit.level * 100) {
@@ -332,6 +376,9 @@ export class Battle {
       type: 'log',
       text: `${att.name} ${skillId ? SKILLS[skillId].name : 'hits'} ${def.name} for ${dmg}${crit ? ' — CRITICAL!' : ''}.`,
     });
+    if (def.alive && att.side === 'player' && this.boons.has('venom') && this.rng.chance(35)) {
+      this.addStatus(def, 'poison', 3, events);
+    }
     if (def.alive && skillId) this.applySkillFx(att, def, SKILLS[skillId], events);
     if (def.alive && !skillId && att.side === 'player') this.gainXp(att, 6, events);
     return true;
@@ -344,7 +391,7 @@ export class Battle {
     this.strike(att, def, null, events);
     if (def.alive && f.counter && this.dist(att, def) >= def.range[0] && this.dist(att, def) <= def.range[1]) {
       events.push({ type: 'log', text: `${def.name} counterattacks!` });
-      const scale = def.side === 'player' && this.boons.has('barbs') ? 1 : 0.5;
+      const scale = def.status.riposte > 0 ? 1.5 : def.side === 'player' && this.boons.has('barbs') ? 1 : 0.5;
       // Counter uses its own hit roll but no further counter chain.
       const hit = this.hitChance(def, att);
       events.push({ type: 'attack', unit: def, target: att, skill: null, x: att.x, y: att.y, counter: true });
@@ -405,7 +452,7 @@ export class Battle {
     const mine = this.mines.splice(i, 1)[0];
     events.push({ type: 'mineboom', x: mine.x, y: mine.y, unit });
     events.push({ type: 'log', text: `A tide mine detonates under ${unit.name}!` });
-    this.applyDamage(unit, 12, events, { source: 'mine' });
+    this.applyDamage(unit, mine.dmg ?? 12, events, { source: 'mine' });
   }
 
   /**
@@ -415,7 +462,8 @@ export class Battle {
   useSkill(unit, skillId, target) {
     const skill = SKILLS[skillId];
     const events = [];
-    unit.cds[skillId] = skill.cd;
+    unit.cds[skillId] = unit.side === 'player' && this.boons.has('focus') && skill.cd > 0
+      ? Math.max(1, skill.cd - 1) : skill.cd;
     events.push({ type: 'skillcast', unit, skill: skillId, x: target.x, y: target.y });
     events.push({ type: 'log', text: `${unit.name} uses ${skill.name}.` });
 
@@ -430,6 +478,7 @@ export class Battle {
       const amt = Number(skill.fx.find((f) => f.startsWith('shield')).split(':')[1]);
       unit.status.shield += Math.round(amt * (unit.side === 'player' && this.boons.has('lanterns') ? 1.4 : 1));
       if (skill.fx.includes('taunt')) this.addStatus(unit, 'taunt', 2, events);
+      if (skill.fx.includes('riposte')) this.addStatus(unit, 'riposte', 3, events);
       events.push({ type: 'shieldgain', unit, amount: amt, x: unit.x, y: unit.y });
     } else if (skill.target === 'ally') {
       const ally = target.unit;
@@ -445,6 +494,7 @@ export class Battle {
         ally.status.shield += amt;
         events.push({ type: 'shieldgain', unit: ally, amount: amt, x: ally.x, y: ally.y });
       }
+      if (skill.fx.includes('bless')) this.addStatus(ally, 'bless', 3, events);
     } else if (skill.target === 'line') {
       // Piercing harpoon: every enemy in the straight line takes the hit.
       const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
@@ -458,8 +508,9 @@ export class Battle {
       }
       for (const v of victims) this.strike(unit, v, skillId, events);
       if (!victims.length) events.push({ type: 'log', text: 'The harpoon finds only water.' });
-    } else if (skill.target === 'tile' && skill.fx.includes('mine')) {
-      this.mines.push({ x: target.x, y: target.y, side: unit.side });
+    } else if (skill.target === 'tile' && skill.fx.some((f) => f.startsWith('mine'))) {
+      const mineFx = skill.fx.find((f) => f.startsWith('mine'));
+      this.mines.push({ x: target.x, y: target.y, side: unit.side, dmg: Number(mineFx.split(':')[1] ?? 12) });
       events.push({ type: 'mineplant', x: target.x, y: target.y, unit });
     } else if (skill.target === 'tile') {
       // AoE plus-shape around the target tile (wave, powder lob).
@@ -497,6 +548,18 @@ export class Battle {
       // Single-target enemy skill; flurry strikes twice.
       const hits = skill.fx.includes('double') ? 2 : 1;
       for (let i = 0; i < hits && target.unit.alive; i++) this.strike(unit, target.unit, skillId, events);
+      if (skill.fx.includes('chain')) {
+        // Chain lightning jumps to the nearest other foe within 2 tiles.
+        const next = this.units
+          .filter((u) => u.alive && u.side !== unit.side && u.id !== target.unit.id
+            && Math.abs(u.x - target.unit.x) + Math.abs(u.y - target.unit.y) <= 2)
+          .sort((a, b) => this.dist(a, target.unit) - this.dist(b, target.unit))[0];
+        if (next) {
+          events.push({ type: 'log', text: `ϟ Lightning chains to ${next.name}!` });
+          events.push({ type: 'chain', unit, target: next, x: next.x, y: next.y });
+          this.strike(unit, next, skillId, events, { powerScale: 0.67 });
+        }
+      }
     }
     if (unit.side === 'player') this.gainXp(unit, 4, events);
     this.afterAction(events);
@@ -538,7 +601,7 @@ export class Battle {
     for (const u of this.units) {
       if (!u.alive || !this.flooded(u.x, u.y)) continue;
       if (u.side === 'player' && this.boons.has('boots')) continue;
-      if (u.cls === 'skitter' || u.cls === 'spitter' || u.boss) continue; // swimmers
+      if (['skitter', 'spitter', 'jelly', 'leech', 'hound'].includes(u.cls) || u.boss) continue; // swimmers
       const dmg = u.status.soaked > 0 ? 6 : 3;
       events.push({ type: 'log', text: `${u.name} is caught by the flood (${dmg}).` });
       this.applyDamage(u, dmg, events, { source: 'tide' });
@@ -552,6 +615,15 @@ export class Battle {
     events.push({ type: 'log', text: `— Round ${this.round} · ${this.map.objectiveText} —` });
     const every = this.map.tideEvery + (this.boons.has('charts') ? 1 : 0);
     if (this.round > 1 && (this.round - 1) % every === 0) this.raiseTide(events);
+    // Ember vents scorch whoever camps on them.
+    for (const u of this.units) {
+      const t = this.terrainAt(u.x, u.y);
+      if (u.alive && t?.hazard) {
+        events.push({ type: 'log', text: `♨ ${u.name} stands on an ember vent (${t.hazard})!` });
+        this.applyDamage(u, t.hazard, events, { source: 'vent' });
+      }
+    }
+    if (this.map.endless && this.round > 1 && this.enemies().length <= 2) this.spawnWave(events);
     // Shrine mends Wardens beside it; reinforcements surface.
     if (this.shrine) {
       for (const u of this.players()) {
@@ -622,7 +694,7 @@ export class Battle {
       if (u.status.poison > 0) { this.applyDamage(u, 4, events, { source: 'poison' }); u.status.poison--; }
       if (u.alive && u.status.burn > 0) { this.applyDamage(u, 3, events, { source: 'burn' }); u.status.burn--; }
       if (u.alive && u.side === 'player' && this.boons.has('second')) this.healUnit(u, 3, events, null);
-      for (const s of ['soaked', 'marked', 'taunt']) if (u.status[s] > 0) u.status[s]--;
+      for (const s of ['soaked', 'marked', 'taunt', 'bless', 'riposte']) if (u.status[s] > 0) u.status[s]--;
       if (!u.alive) { this.afterAction(events); continue; }
       if (u.status.stun > 0) {
         u.status.stun = 0;
@@ -665,7 +737,11 @@ export class Battle {
     }
     if (!players.length) return this.finish('defeat', 'Every lantern went out.', events);
     const obj = this.map.objective;
+    if (obj === 'endless') return; // only defeat ends the endless tide
     const pendingReinf = (this.map.reinforcements ?? []).some((r) => r.round > this.round);
+    if (obj === 'survive' && this.round > (this.map.defendRounds ?? 6)) {
+      return this.finish('victory', 'Dawn. The lanterns outlasted the tide.', events);
+    }
     if (!enemies.length && !pendingReinf && this.round > 0) {
       return this.finish('victory', 'The Hollow Tide is broken here.', events);
     }

@@ -13,7 +13,8 @@ function targetValue(battle, u) {
   let v = 0;
   if (u.cls === 'mender') v += 9;          // kill the healer first
   if (u.side === 'keeper') v += 15;        // the escort is the objective
-  if (u.cls === 'tidecaller' || u.cls === 'bombardier') v += 4;
+  if (u.cls === 'tidecaller' || u.cls === 'bombardier' || u.cls === 'stormcaller' || u.cls === 'oracle') v += 4;
+  if (u.cls === 'engineer') v += 3;
   v += (1 - u.hp / u.maxhp) * 12;          // finish the wounded
   if (u.status.marked > 0) v += 3;
   return v;
@@ -37,8 +38,9 @@ function tileScore(battle, unit, x, y) {
     s += (t.def ?? 0) * 2;
     if (t.id === 'perch' && unit.range[1] > 1) s += 5;
   }
-  const swimmer = unit.cls === 'skitter' || unit.cls === 'spitter' || unit.boss;
+  const swimmer = ['skitter', 'spitter', 'jelly', 'leech', 'hound'].includes(unit.cls) || unit.boss;
   if (battle.flooded(x, y) && !swimmer) s -= 16;
+  if (t?.hazard) s -= 12;
   if (battle.telegraphs.some((tg) => tg.rows.includes(y)) && unit.side !== 'enemy') s -= 30;
   s -= exposure(battle, unit, x, y) * (unit.hp < unit.maxhp * 0.35 ? 0.5 : 0.28);
   return s;

@@ -164,6 +164,50 @@ function drawTile(ctx, battle, x, y, time) {
     branch(px + 20, py + 56, 20, -Math.PI / 2 - 0.25, 6, '#f2708a');
     branch(px + 44, py + 58, 24, -Math.PI / 2 + 0.2, 7, '#e85d7d');
     ellipse(ctx, px + 32, py + 58, 24, 6, 'rgba(190,120,90,0.35)');
+  } else if (ch === 'm') {
+    drawSandBase(ctx, px, py, x, y);
+    ctx.fillStyle = 'rgba(38,110,80,0.35)'; ctx.fillRect(px, py, TILE, TILE);
+    for (let i = 0; i < 4; i++) { // mangrove trunks + canopy
+      const tx = px + 12 + i * 14 + tileHash(x, y, i) * 6;
+      line(ctx, tx, py + 58, tx - 5, py + 34, '#5a4630', 3.4);
+      line(ctx, tx, py + 58, tx + 6, py + 36, '#5a4630', 3);
+      ellipse(ctx, tx, py + 22, 13, 10, i % 2 ? '#2e7d4f' : '#3fa065');
+      ellipse(ctx, tx - 4, py + 17, 8, 6, '#57b877');
+    }
+  } else if (ch === 'v') {
+    ctx.fillStyle = '#4a3a34'; ctx.fillRect(px, py, TILE, TILE);
+    ctx.fillStyle = '#5a463c'; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+    const glow = 0.7 + Math.sin(time * 5 + x * 2 + y) * 0.3;
+    ellipse(ctx, px + 32, py + 36, 17, 11, `rgba(255,110,40,${0.75 * glow})`);
+    ellipse(ctx, px + 32, py + 36, 10, 6, `rgba(255,190,80,${glow})`);
+    ellipse(ctx, px + 32, py + 36, 4.5, 2.8, '#fff3d8');
+    line(ctx, px + 8, py + 52, px + 24, py + 40, 'rgba(255,140,60,0.8)', 2.4);
+    line(ctx, px + 56, py + 14, px + 42, py + 28, 'rgba(255,140,60,0.8)', 2.4);
+    ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb84d'; ctx.fillText('♨ VENT', px + 32, py + 13);
+  } else if (ch === 'i') {
+    const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+    g.addColorStop(0, '#cfeef8'); g.addColorStop(1, '#9fd4e8');
+    ctx.fillStyle = g; ctx.fillRect(px, py, TILE, TILE);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.8;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(px + 8 + tileHash(x, y, i) * 20, py + 12 + i * 18);
+      ctx.lineTo(px + 30 + tileHash(x, y, i + 4) * 24, py + 20 + i * 16);
+      ctx.stroke();
+    }
+    ellipse(ctx, px + 20 + tileHash(x, y, 8) * 24, py + 18, 9, 4, 'rgba(255,255,255,0.65)');
+  } else if (ch === 'r') {
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(px, py, TILE, TILE);
+    for (let i = 0; i < 4; i++) { // hull planks
+      ctx.fillStyle = i % 2 ? '#8a6a44' : '#6e4f30';
+      ctx.fillRect(px + 2, py + 3 + i * 15, TILE - 4, 12);
+    }
+    ctx.strokeStyle = 'rgba(50,34,18,0.7)'; ctx.lineWidth = 1.6;
+    ctx.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
+    line(ctx, px + 10, py + 56, px + 30, py + 12, 'rgba(60,40,20,0.55)', 3);
+    for (const [rx, ry] of [[10, 10], [54, 10], [10, 54], [54, 54]]) ellipse(ctx, px + rx, py + ry, 2.6, 2.6, '#c8ccd0');
+    ellipse(ctx, px + 46, py + 30, 8, 8, 'rgba(120,60,40,0.5)'); // rust
   } else {
     drawSandBase(ctx, px, py, x, y);
     if (ch === 'S') drawShrine(ctx, px, py, time, battle.shrine);
@@ -247,14 +291,15 @@ const SKIN = '#f2c79b';
 export function drawUnitSprite(ctx, unit, cx, baseY, scale, time, opts = {}) {
   const f = unit.facing ?? 1;
   const bob = opts.still ? 0 : Math.sin(time * 2.6 + (unit.id ?? 0) * 1.7) * 1.6;
-  const s = scale * (unit.boss ? 1.45 : 1);
+  const s = scale * (unit.boss ? 1.45 : unit.elite ? 1.28 : 1);
+  const spriteCls = { elite_crab: 'huskcrab', elite_witch: 'witch', elite_knight: 'knight' }[unit.cls] ?? unit.cls;
   ctx.save();
   ctx.translate(cx, baseY + bob * scale);
   ctx.scale(f * s, s);
   // soft shadow
   ellipse(ctx, 0, 1, 17, 5, 'rgba(10,30,38,0.35)');
   const c = unit.color, dark = unit.dark;
-  switch (unit.cls) {
+  switch (spriteCls) {
     case 'warden': {
       poly(ctx, [[-9, 0], [-11, -26], [7, -26], [9, 0]], dark);            // coat
       poly(ctx, [[-9, 0], [-11, -26], [-2, -26], [-2, 0]], c);
@@ -337,6 +382,155 @@ export function drawUnitSprite(ctx, unit, cx, baseY, scale, time, opts = {}) {
       ctx.restore();
       ellipse(ctx, 12, -8, 5.5, 5.5, '#33302c');                            // powder ball
       line(ctx, 12, -13, 15, -17, '#d9a84e', 2);
+      break;
+    }
+    case 'stormcaller': {
+      poly(ctx, [[-12, 0], [-6, -31], [6, -31], [12, 0]], dark);
+      poly(ctx, [[-12, 0], [-6, -31], [0, -31], [-3, 0]], c);
+      ellipse(ctx, 0, -38, 7.5, 8, SKIN);
+      poly(ctx, [[-9, -42], [0, -58], [10, -42], [4, -38], [-4, -38]], dark); // storm hood
+      line(ctx, 13, 0, 16, -44, '#8a6a3a', 3.2);
+      const zap = 0.7 + Math.sin(time * 9) * 0.3;
+      poly(ctx, [[16, -56], [11, -44], [15, -44], [12, -34], [21, -46], [17, -46]], `rgba(255,230,120,${zap})`);
+      ellipse(ctx, 16, -46, 8, 8, 'rgba(184,168,255,0.35)');
+      break;
+    }
+    case 'duelist': {
+      poly(ctx, [[-7, 0], [-6, -28], [6, -28], [9, 0]], dark);
+      poly(ctx, [[-7, 0], [-6, -28], [0, -28], [0, 0]], c);
+      ellipse(ctx, 1, -35, 7.5, 8, SKIN);
+      ctx.beginPath(); ctx.arc(1, -37, 8.5, Math.PI * 0.95, Math.PI * 2.05); ctx.fillStyle = '#3a2a1a'; ctx.fill();
+      rr(ctx, -8, -41, 17, 4, 2); ctx.fillStyle = '#c9553e'; ctx.fill(); // sash band
+      line(ctx, -4, -20, 14, -30, '#ffd9a8', 3); // sash
+      line(ctx, 8, -22, 26, -34, '#e8f2f6', 2.8); // rapier
+      ellipse(ctx, 9, -23, 4.5, 4.5, '#d9a84e');
+      line(ctx, -8, -24, -17, -14, SKIN, 3.6);
+      break;
+    }
+    case 'engineer': {
+      poly(ctx, [[-10, 0], [-8, -27], [7, -27], [10, 0]], dark);
+      poly(ctx, [[-10, 0], [-8, -27], [0, -27], [-1, 0]], c);
+      rr(ctx, -19, -30, 10, 22, 3); ctx.fillStyle = '#6e4f30'; ctx.fill(); // toolbox pack
+      ellipse(ctx, -14, -34, 4.5, 4.5, '#c8ccd0');
+      ellipse(ctx, 0, -35, 7.5, 8, SKIN);
+      rr(ctx, -9, -44, 18, 6, 3); ctx.fillStyle = '#c9553e'; ctx.fill(); // cap
+      poly(ctx, [[6, -40], [16, -38], [6, -36]], '#a83e2c');
+      ellipse(ctx, -2, -36, 3.8, 3.8, 'rgba(140,220,255,0.9)'); // goggles
+      ellipse(ctx, 5, -36, 3.8, 3.8, 'rgba(140,220,255,0.9)');
+      line(ctx, 9, -18, 20, -28, '#9aa4ac', 4); // wrench
+      ellipse(ctx, 21, -29, 4.6, 4.6, '#c8ccd0');
+      break;
+    }
+    case 'oracle': {
+      poly(ctx, [[-13, 0], [-6, -32], [6, -32], [13, 0]], dark);
+      poly(ctx, [[-13, 0], [-6, -32], [0, -32], [-3, 0]], c);
+      for (const [sx, sy] of [[-7, -14], [5, -20], [-2, -7]]) ellipse(ctx, sx, sy, 1.8, 1.8, '#fff3d8'); // stars
+      ellipse(ctx, 0, -39, 7.5, 8, SKIN);
+      ctx.beginPath(); ctx.arc(0, -41, 10.5, Math.PI * 0.8, Math.PI * 2.2); ctx.fillStyle = dark; ctx.fill();
+      ellipse(ctx, 0, -48, 3, 3, '#ffd94d');
+      const orb = 0.8 + Math.sin(time * 3.6) * 0.2;
+      ellipse(ctx, 15, -26, 9 * orb, 9 * orb, 'rgba(232,184,255,0.4)');
+      ellipse(ctx, 15, -26, 5.4, 5.4, '#e8b8ff');
+      ellipse(ctx, 13.5, -28, 1.8, 1.8, '#ffffff');
+      line(ctx, 6, -20, 12, -24, SKIN, 3.6);
+      break;
+    }
+    case 'knight': {
+      poly(ctx, [[-11, 0], [-10, -30], [8, -30], [11, 0]], dark);
+      poly(ctx, [[-11, 0], [-10, -30], [-1, -30], [-1, 0]], c);
+      rr(ctx, -8, -46, 15, 17, 5); ctx.fillStyle = '#8a9aa8'; ctx.fill(); // helm
+      rr(ctx, -6, -38, 11, 3.4, 1.6); ctx.fillStyle = INK; ctx.fill(); // visor
+      ellipse(ctx, -3, -36.5, 1.6, 1.6, '#7ae0ff'); ellipse(ctx, 3, -36.5, 1.6, 1.6, '#7ae0ff');
+      poly(ctx, [[-2, -46], [-12, -56], [-6, -44]], '#3d6e8a'); // plume
+      line(ctx, 10, -24, 24, -44, '#d8e4f0', 4); // greatsword
+      line(ctx, 6, -18, 14, -26, '#8a6a3a', 3.4);
+      ellipse(ctx, 0, -18, 4.5, 5.5, 'rgba(122,224,255,0.55)'); // drowned glow
+      break;
+    }
+    case 'leech': {
+      ctx.strokeStyle = dark; ctx.lineWidth = 13; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-16, -3);
+      ctx.quadraticCurveTo(-18, -20, -4, -24);
+      ctx.quadraticCurveTo(8, -27, 11, -40); ctx.stroke();
+      ctx.strokeStyle = c; ctx.lineWidth = 8.5;
+      ctx.beginPath(); ctx.moveTo(-16, -4);
+      ctx.quadraticCurveTo(-18, -21, -4, -25);
+      ctx.quadraticCurveTo(8, -28, 11, -41); ctx.stroke();
+      ellipse(ctx, 13, -43, 8, 7, c);
+      ellipse(ctx, 17, -43, 4.6, 4.6, '#5a1d3a'); // lamprey maw
+      ellipse(ctx, 17, -43, 2.2, 2.2, '#ffd9de');
+      const glow = ctx.createRadialGradient(0, -18, 2, 0, -18, 20);
+      glow.addColorStop(0, 'rgba(255,220,140,0.75)'); glow.addColorStop(1, 'rgba(255,180,70,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -18, 20, 0, Math.PI * 2); ctx.fill();
+      ellipse(ctx, -2, -18, 4, 5.4, '#ffd94d'); // stolen light
+      break;
+    }
+    case 'hound': {
+      for (const lx of [-13, -6, 8, 14]) line(ctx, lx, -10, lx - 2, 0, dark, 3.6);
+      ellipse(ctx, 0, -16, 19, 10.5, dark);
+      ellipse(ctx, -3, -19, 14, 7.5, c);
+      ellipse(ctx, 17, -26, 9, 7.5, c); // head
+      poly(ctx, [[22, -30], [31, -25], [22, -20]], dark); // snout
+      poly(ctx, [[24, -22], [27, -17], [29, -22]], '#fff3e0'); // fang
+      poly(ctx, [[12, -32], [8, -42], [17, -34]], dark); // ear
+      ellipse(ctx, 18, -28, 2.2, 2.2, '#ffe9a8'); ellipse(ctx, 18, -28, 1.1, 1.1, INK);
+      const wag = Math.sin(time * 7) * 4;
+      line(ctx, -17, -20, -27, -30 + wag, dark, 4); // tail
+      for (const sx of [-10, 0, 9]) ellipse(ctx, sx, -25, 3, 2.4, '#e8dcc0'); // barnacles
+      break;
+    }
+    case 'witch': {
+      poly(ctx, [[-13, 0], [-7, -33], [7, -33], [13, 0]], dark);
+      poly(ctx, [[-13, 0], [-7, -33], [0, -33], [-3, 0]], c);
+      ellipse(ctx, 0, -40, 7.5, 8.5, '#efe9dc');
+      ellipse(ctx, -2.8, -42, 1.7, 2.6, INK); ellipse(ctx, 2.8, -42, 1.7, 2.6, INK);
+      for (const sx of [-9, 0, 9]) { // coral crown
+        line(ctx, sx, -46, sx - 4, -58, '#ff8fb2', 3.6);
+        line(ctx, sx, -46, sx + 5, -60, '#ff6b8a', 3.6);
+        ellipse(ctx, sx - 4, -58, 2.8, 2.8, '#ffc2d4');
+        ellipse(ctx, sx + 5, -60, 2.8, 2.8, '#ffc2d4');
+      }
+      ellipse(ctx, 15, -24, 6, 6, 'rgba(255,154,200,0.45)');
+      ellipse(ctx, 15, -24, 3.6, 3.6, '#ffd9ec');
+      break;
+    }
+    case 'kegcrab': {
+      for (let i = 0; i < 3; i++) {
+        line(ctx, -12, -6 - i * 2, -22, 0 - i * 3, dark, 3.4);
+        line(ctx, 12, -6 - i * 2, 22, 0 - i * 3, dark, 3.4);
+      }
+      ctx.beginPath(); ctx.ellipse(0, -15, 20, 14, 0, Math.PI, 0); ctx.fillStyle = c; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -15, 20, 14, 0, 0, Math.PI); ctx.fillStyle = dark; ctx.fill();
+      rr(ctx, -9, -44, 18, 20, 5); ctx.fillStyle = '#8a6a44'; ctx.fill(); // keg
+      rr(ctx, -9, -38, 18, 3.4, 1.6); ctx.fillStyle = '#5f4a24'; ctx.fill();
+      rr(ctx, -9, -30, 18, 3.4, 1.6); ctx.fillStyle = '#5f4a24'; ctx.fill();
+      ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#3a2c14'; ctx.fillText('POWDER', 0, -33);
+      const spark = Math.sin(time * 11) > 0;
+      ellipse(ctx, 0, -47, 2.6, 2.6, spark ? '#ffd94d' : '#ff8a3d');
+      for (const sx of [-6, 6]) { line(ctx, sx, -26, sx * 1.4, -34, dark, 3); ellipse(ctx, sx * 1.4, -35, 3, 3, '#ffe9a8'); }
+      break;
+    }
+    case 'jelly': {
+      for (let i = 0; i < 5; i++) {
+        const tx = -14 + i * 7, sway = Math.sin(time * 3 + i * 1.4) * 5;
+        ctx.strokeStyle = 'rgba(140,220,255,0.8)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tx, -24);
+        ctx.quadraticCurveTo(tx + sway, -12, tx + sway * 1.5, 0); ctx.stroke();
+      }
+      const dome = ctx.createLinearGradient(0, -54, 0, -20);
+      dome.addColorStop(0, 'rgba(200,245,255,0.92)');
+      dome.addColorStop(1, 'rgba(110,190,235,0.75)');
+      ctx.beginPath();
+      ctx.moveTo(-19, -22);
+      ctx.quadraticCurveTo(-20, -52, 0, -54);
+      ctx.quadraticCurveTo(20, -52, 19, -22);
+      ctx.quadraticCurveTo(9, -16, 0, -22);
+      ctx.quadraticCurveTo(-9, -16, -19, -22);
+      ctx.closePath(); ctx.fillStyle = dome; ctx.fill();
+      ctx.strokeStyle = 'rgba(230,250,255,0.85)'; ctx.lineWidth = 1.8; ctx.stroke();
+      ellipse(ctx, -6, -38, 2.6, 3.4, '#0d2b3a'); ellipse(ctx, 6, -38, 2.6, 3.4, '#0d2b3a');
+      ellipse(ctx, 0, -29, 4, 5, `rgba(255,230,140,${0.6 + Math.sin(time * 5) * 0.3})`);
       break;
     }
     case 'keeper': {
@@ -495,6 +689,10 @@ export function drawUnitSprite(ctx, unit, cx, baseY, scale, time, opts = {}) {
       ellipse(ctx, 0, -18, 12, 16, c);
       ellipse(ctx, 0, -38, 8, 8, SKIN);
     }
+  }
+  if (unit.elite) { // golden crown marks chapter terrors at a glance
+    poly(ctx, [[-11, -52], [-11, -63], [-5, -56], [0, -66], [5, -56], [11, -63], [11, -52]], '#ffd94d');
+    ellipse(ctx, 0, -58, 2.6, 2.6, '#ff5d7a');
   }
   ctx.restore();
   if (unit.flash > 0) {

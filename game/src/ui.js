@@ -3,8 +3,9 @@
 // (briefing, help, pause, victory, boon draft). The canvas board is
 // render.js; game flow and input live in main.js, which passes callbacks in.
 
-import { SKILLS, TERRAIN, CLASSES, ENEMIES } from './data.js';
+import { SKILLS, TERRAIN, CLASSES, ENEMIES, EQUIPMENT, WARDEN_NAMES } from './data.js';
 import { CAMPAIGN } from './maps.js';
+import { CHAPTERS } from './gen.js';
 import { drawUnitSprite, NODE_POS } from './render.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,7 @@ export const el = {
   overlay: $('overlay'), overlayCard: $('overlay-card'),
   campaignNodes: $('campaign-nodes'), campaignSquad: $('campaign-squad'),
   campaignBoons: $('campaign-boons'), campaignMeta: $('campaign-meta'),
+  grandPanel: $('grand-panel'), modeTabs: $('mode-tabs'),
   seedInput: $('seed-input'),
 };
 
@@ -148,7 +150,9 @@ export function renderInspect(battle, unit, tile) {
       </div>
       ${statuses ? `<div class="status-line">${statuses}</div>` : ''}
       ${unit.intent ? `<div class="intent-line">◉ Intent: <b>${unit.intent.text}</b></div>` : ''}
-      <div class="inspect-desc">${unit.desc}${skillNames ? `<br><span style="color:#aee9ff">${skillNames}</span>` : ''}</div>`;
+      <div class="inspect-desc">${unit.desc}${skillNames ? `<br><span style="color:#aee9ff">${skillNames}</span>` : ''}
+      ${unit.gear ? `<br><span style="color:#ffd94d">${unit.gear.icon} ${unit.gear.name} — ${unit.gear.desc}</span>` : ''}
+      ${unit.elite ? '<br><span style="color:#ffd94d">👑 ELITE — chapter terror, shielded.</span>' : ''}</div>`;
   }
   if (tile) {
     const t = TERRAIN[battle.charAt(tile.x, tile.y)];
@@ -294,12 +298,14 @@ export function helpHtml() {
   for an exact <b>damage forecast</b>, including the counterattack you would eat.</p>
   <table class="help-table">
     <tr><td>🌊 The tide</td><td>Rises every few rounds and floods low ground: caught units take damage, flooded tiles slow movement. Shallows and kelp go first; causeways, shrines and perch rocks stay dry longest. Dry Boots (a boon) ignore it.</td></tr>
-    <tr><td>Terrain</td><td>Coral cover −25 enemy accuracy · kelp −15 · perch rock +10 accuracy and +1 range · reef walls block sight and movement · shrines mend nearby Wardens.</td></tr>
+    <tr><td>Terrain (14)</td><td>Coral −25 acc · mangrove −20/+1 def · wreck deck −15/+2 def · kelp −15 · perch +10 acc/+1 range · ice floe +12 evasion · ember vent burns campers for 3 · reef walls block sight · shrines mend.</td></tr>
+    <tr><td>Modes</td><td><b>Story</b> 6 hand-built maps · <b>Grand Campaign</b> 72 seeded battlefields (8 chapters × 9, all open) · <b>Daily Tide</b> one seed per day · <b>Endless Tide</b> escalating waves · <b>Skirmish</b> any seed you type. Pick any 6 of the 10 Warden classes for generated battles.</td></tr>
+    <tr><td>Spoils</td><td>After each victory: draft 1 of 3 <b>equipment</b> pieces (24 in the pool) for a Warden, then 1 of 3 <b>boons</b> (18 in the pool). Both stack for the voyage.</td></tr>
     <tr><td>◉ Intents</td><td>Every horror shows what it wants: the badge on the board and the inspector line. They focus Menders, finish the wounded, and smash shrines.</td></tr>
     <tr><td>⚠ Danger zone</td><td>Press <b>T</b> to paint every tile the Hollow Tide could hit next round.</td></tr>
     <tr><td>Mouse</td><td>Click to move / target · hover to inspect · right-click or Esc cancels targeting.</td></tr>
     <tr><td>Keyboard</td><td><b>Arrows/WASD</b> cursor · <b>Enter</b> confirm · <b>1</b> attack · <b>2/3</b> skills · <b>Space</b> end turn · <b>U</b> undo move · <b>T</b> danger zone · <b>H</b> help · <b>Esc</b> pause.</td></tr>
-    <tr><td>Campaign</td><td>Six maps: rout, defend, seize, escort, rout, boss. Wardens level up, recruits join, and after each victory you draft a boon. Fallen Wardens rekindle for the next map — but if every lantern goes out, the voyage ends.</td></tr>
+    <tr><td>Campaign</td><td>10 Warden classes vs 11 horrors, 3 crowned elites and the Mother of Tides. Wardens level up and keep their gear. Fallen Wardens rekindle for the next map — but if every lantern goes out, the voyage ends.</td></tr>
   </table>
   <div class="ov-buttons"><button class="btn btn-big btn-primary" id="ov-close">Back</button></div>`;
 }
@@ -317,10 +323,10 @@ export function resultHtml(battle, campaign) {
       <div>HEALING<b>${s.heals}</b></div>
       <div>WARDENS STANDING<b>${battle.players().length}</b></div>
     </div>
-    ${win && campaign ? `<p class="center" style="color:#aee9ff">The voyage continues — choose a boon for the squad.</p>` : ''}
+    ${win && campaign ? `<p class="center" style="color:#aee9ff">The voyage continues — claim equipment, then a boon.</p>` : ''}
     <div class="ov-buttons">
       ${win
-        ? '<button class="btn btn-big btn-primary" id="ov-next">🏮 Claim a Boon</button>'
+        ? '<button class="btn btn-big btn-primary" id="ov-next">🎒 Claim Spoils</button>'
         : '<button class="btn btn-big btn-primary" id="ov-retry">↻ Retry Battle</button>'}
       <button class="btn btn-big" id="ov-map">Voyage Map</button>
     </div>`;
@@ -336,6 +342,70 @@ export function boonHtml(boons) {
         <div class="b-desc">${b.desc}</div>
       </button>`).join('')}
     </div>`;
+}
+
+export function equipmentHtml(items) {
+  return `<div class="ov-kicker">SPOILS OF THE TIDE · 24 PIECES IN THE POOL</div><h2>Choose Equipment</h2>
+    <p class="center">One piece, given to a Warden of your choice. Stats apply every battle.</p>
+    <div class="boon-row">${items.map((g, i) => `
+      <button class="boon-card" data-gear="${i}">
+        <div class="b-icon">${g.icon}</div>
+        <div class="b-name">${g.name}</div>
+        <div class="b-desc"><b style="color:#aee9ff">${g.slot}</b><br>${g.desc}</div>
+      </button>`).join('')}
+    </div>`;
+}
+
+export function gearRecipientHtml(gear, squad) {
+  return `<div class="ov-kicker">WHO CARRIES IT?</div><h2>${gear.icon} ${gear.name}</h2>
+    <p class="center">${gear.desc} Replaces any gear that Warden already carries.</p>
+    <div class="lineup-row">${squad.map((t, i) => `
+      <button class="lineup-card" data-recipient="${i}">
+        <div class="l-name">${t.name}</div>
+        <div class="l-class">${CLASSES[t.cls].glyph} ${CLASSES[t.cls].name} · Lv${t.level}</div>
+        <div class="l-gear">${t.gear ? `now: ${EQUIPMENT.find((g) => g.id === t.gear)?.icon ?? ''} ${EQUIPMENT.find((g) => g.id === t.gear)?.name ?? ''}` : 'no gear yet'}</div>
+      </button>`).join('')}
+    </div>`;
+}
+
+/** Lineup picker: choose 6 of the 10 classes for a generated battle. */
+export function lineupHtml(map, selected) {
+  const cards = Object.entries(CLASSES).map(([cls, c]) => `
+    <button class="lineup-card ${selected.includes(cls) ? 'picked' : ''}" data-lineup="${cls}">
+      <div class="l-glyph" style="color:${c.color}">${c.glyph}</div>
+      <div class="l-name">${WARDEN_NAMES[cls]}</div>
+      <div class="l-class">${c.name}</div>
+      <div class="l-gear">${c.role}</div>
+    </button>`).join('');
+  return `<div class="ov-kicker">${map.name.toUpperCase()}</div>
+    <h2>${map.title}</h2>
+    <p>${map.briefing}</p>
+    <p class="center" style="color:#aee9ff">🎯 <b>${map.objectiveText}</b> · 🌊 tide every ${map.tideEvery} rounds, up to ${map.tideMax}
+    · ${map.enemies.length} horrors</p>
+    <p class="center"><b>Choose your 6 Wardens</b> <span style="color:#aee9ff">(${selected.length}/6 picked — click to swap)</span></p>
+    <div class="lineup-row">${cards}</div>
+    <div class="ov-buttons"><button class="btn btn-big btn-primary" id="ov-start" ${selected.length === 6 ? '' : 'disabled'}>⚔ To Battle</button>
+    <button class="btn btn-big" id="ov-back">Voyage Map</button></div>`;
+}
+
+/** The 72-node Grand Campaign grid: 8 chapter rows x 9 nodes, all open. */
+export function renderGrand(campaign, nodes, onNode) {
+  const done = new Set(campaign.grandDone ?? []);
+  el.grandPanel.innerHTML = `
+    <div class="grand-head">🗺 <b>Grand Campaign — 72 seeded battlefields</b>
+      <span>8 chapters × 9 nodes · every node open · ${done.size}/72 cleared · seed <b style="color:#ffd94d">${campaign.seed}</b></span></div>
+    ${CHAPTERS.map((ch, c) => `
+      <div class="grand-row">
+        <div class="grand-chapter">${c + 1}. ${ch.name}</div>
+        ${nodes.slice(c * 9, c * 9 + 9).map((n, i) => `
+          <button class="grand-node ${done.has(n.id) ? 'done' : ''} ${i === 8 ? 'elite' : ''}"
+            data-grand="${c * 9 + i}" title="${n.name} — ${n.objectiveText} · ${n.enemies.length} horrors · tide ${n.tideMax}">
+            <b>${c + 1}-${i + 1}</b><span>${done.has(n.id) ? '🏮' : i === 8 ? '👑' : { rout: '⚔', defend: '🛡', seize: '🔥', escort: '☀', survive: '🌊' }[n.objective] ?? '⚔'}</span>
+          </button>`).join('')}
+      </div>`).join('')}`;
+  el.grandPanel.querySelectorAll('[data-grand]').forEach((b) => {
+    b.addEventListener('click', () => onNode(nodes[Number(b.dataset.grand)]));
+  });
 }
 
 export function campaignWinHtml(stats, seed) {
@@ -355,8 +425,8 @@ export function campaignWinHtml(stats, seed) {
 // ---------------------------------------------------------------- campaign
 export function renderCampaign(campaign, onNode) {
   el.campaignMeta.innerHTML = `Seed <b style="color:#ffd94d">${campaign.seed}</b> ·
-    ${campaign.progress >= CAMPAIGN.length ? 'voyage complete 🏆' : `next: ${CAMPAIGN[campaign.progress].name}`} ·
-    horrors felled ${campaign.stats.kills}`;
+    story ${Math.min(campaign.progress, 6)}/6 · grand ${(campaign.grandDone ?? []).length}/72 ·
+    horrors felled ${campaign.stats.kills}${campaign.endlessBest ? ` · ♾ best wave ${campaign.endlessBest}` : ''}`;
   el.campaignNodes.innerHTML = '';
   CAMPAIGN.forEach((map, i) => {
     const [fx, fy] = NODE_POS[i];
@@ -377,9 +447,10 @@ export function renderCampaign(campaign, onNode) {
     card.className = 'roster-card';
     card.appendChild(portrait(t.cls, 54));
     const div = document.createElement('div');
+    const gear = EQUIPMENT.find((g) => g.id === t.gear);
     div.innerHTML = `<div class="r-name">${t.name}</div>
       <div class="r-class">${CLASSES[t.cls].name} · Lv${t.level}</div>
-      <div class="r-stats">XP ${t.xp}/${t.level * 100}</div>`;
+      <div class="r-stats">XP ${t.xp}/${t.level * 100}${gear ? `<br>${gear.icon} ${gear.name}` : ''}</div>`;
     card.appendChild(div);
     el.campaignSquad.appendChild(card);
   }
